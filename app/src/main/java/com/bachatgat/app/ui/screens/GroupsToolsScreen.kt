@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.HistoryEdu
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Restore
@@ -91,11 +92,10 @@ fun GroupsToolsScreen(
     cloudSyncVersion: Long,
     cloudSyncError: String?,
     onManualCloudSyncClick: () -> Unit,
-    onOpenOfficerAuth: (OfficerRole) -> Unit,
-    onChangePasswordClick: () -> Unit,
-    onSetupPinBiometricClick: () -> Unit = {},
     onLogoutClick: () -> Unit,
     onEditGroupSettingsClick: () -> Unit,
+    isOpeningFinalized: Boolean = false,
+    onOpenConsolidatedOpening: () -> Unit = {},
     noticesCount: Int = 0,
     onOpenRulesAndNoticesClick: () -> Unit = {},
     onBackupClick: () -> Unit,
@@ -111,6 +111,7 @@ fun GroupsToolsScreen(
 ) {
     val strings = LocalAppStrings.current
     val canEdit = loggedInOfficer != null
+    if (!canEdit) return
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -325,7 +326,92 @@ fun GroupsToolsScreen(
             }
         }
 
-        // Section 1: Officer Account Controls
+        // Section 0.8: One-Time Setup (Only visible to logged-in President / Secretary)
+        item(key = "tools_consolidated_opening") {
+            val openingInteraction = remember { MutableInteractionSource() }
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = PureWhiteSurface),
+                border = BorderStroke(1.2.dp, FreshGreenAccent.copy(alpha = 0.5f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.HistoryEdu,
+                                contentDescription = strings.consolidatedOpeningTitle,
+                                tint = FreshGreenAccent,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = strings.consolidatedOpeningTitle,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = FreshGreenDeepText
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isOpeningFinalized) FreshGreenContainer else FreshOrangeContainer
+                        ) {
+                            Text(
+                                text = if (isOpeningFinalized) "अंतिम (लॉक)" else "४ सोपे प्रश्न",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = if (isOpeningFinalized) FreshGreenDeepText else FreshOrangeDeepText,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (isOpeningFinalized) {
+                            "गटाचा मागील हिशोब अंतिम (Final) केला आहे. गरज असल्यास तपशील पाहू शकता."
+                        } else {
+                            strings.consolidatedOpeningSubtitle
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = onOpenConsolidatedOpening,
+                        interactionSource = openingInteraction,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = FreshGreenAccent,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .pressScaleFeedback(openingInteraction)
+                            .testTag("tools_open_consolidated_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.HistoryEdu,
+                            contentDescription = strings.consolidatedOpeningTitle,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isOpeningFinalized) "वन-टाइम सेटअप तपशील पहा" else strings.consolidatedOpeningButton,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+        }
+
+        // Section 1: Officer Account Controls (Single Logout button only)
         item(key = "tools_officer_security") {
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -336,9 +422,9 @@ fun GroupsToolsScreen(
                 Column(modifier = Modifier.padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = if (canEdit) Icons.Outlined.VerifiedUser else Icons.Outlined.AdminPanelSettings,
+                            imageVector = Icons.Outlined.VerifiedUser,
                             contentDescription = strings.officerSectionTitle,
-                            tint = if (canEdit) FreshGreenAccent else FreshBluePrimary,
+                            tint = FreshGreenAccent,
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -355,181 +441,73 @@ fun GroupsToolsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    if (canEdit) {
-                        val presName = activeGroup.presidentName.ifBlank {
-                            members.firstOrNull { it.role == MemberRole.PRESIDENT.name }?.name.orEmpty()
-                        }.ifBlank { "नोंद नाही" }
-                        val secName = activeGroup.secretaryName.ifBlank {
-                            members.firstOrNull { it.role == MemberRole.SECRETARY.name }?.name.orEmpty()
-                        }.ifBlank { "नोंद नाही" }
-                        val currentRoleName = if (loggedInOfficer == OfficerRole.PRESIDENT) strings.rolePresident else strings.roleSecretary
+                    val presName = activeGroup.presidentName.ifBlank {
+                        members.firstOrNull { it.role == MemberRole.PRESIDENT.name }?.name.orEmpty()
+                    }.ifBlank { "नोंद नाही" }
+                    val secName = activeGroup.secretaryName.ifBlank {
+                        members.firstOrNull { it.role == MemberRole.SECRETARY.name }?.name.orEmpty()
+                    }.ifBlank { "नोंद नाही" }
+                    val currentRoleName = if (loggedInOfficer == OfficerRole.PRESIDENT) strings.rolePresident else strings.roleSecretary
 
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = FreshGreenContainer.copy(alpha = 0.7f),
-                            border = BorderStroke(1.dp, FreshGreenAccent.copy(alpha = 0.35f)),
-                            modifier = Modifier.fillMaxWidth()
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = FreshGreenContainer.copy(alpha = 0.7f),
+                        border = BorderStroke(1.dp, FreshGreenAccent.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = "सध्याचे लॉगिन: $currentRoleName ✓",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = FreshGreenDeepText
-                                )
-                                Text(
-                                    text = "${strings.rolePresident}: $presName",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                    color = FreshBlueDeepText
-                                )
-                                Text(
-                                    text = "${strings.roleSecretary}: $secName",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                    color = FreshBlueDeepText
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val changePwdInteraction = remember { MutableInteractionSource() }
-                            OutlinedButton(
-                                onClick = onChangePasswordClick,
-                                interactionSource = changePwdInteraction,
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, FreshBluePrimary.copy(alpha = 0.45f)),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .pressScaleFeedback(changePwdInteraction)
-                                    .testTag("tools_change_password_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Key,
-                                    contentDescription = strings.changePasswordAction,
-                                    tint = FreshBluePrimary,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = strings.changePasswordAction,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            val logoutInteraction = remember { MutableInteractionSource() }
-                            Button(
-                                onClick = onLogoutClick,
-                                interactionSource = logoutInteraction,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = FreshOrangeSecondary,
-                                    contentColor = Color.White
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .pressScaleFeedback(logoutInteraction)
-                                    .testTag("tools_logout_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.Logout,
-                                    contentDescription = strings.logoutAction,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = strings.logoutAction,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        OutlinedButton(
-                            onClick = onSetupPinBiometricClick,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, FreshGreenAccent.copy(alpha = 0.5f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("tools_setup_pin_biometric_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Lock,
-                                contentDescription = "पिन व बायोमेट्रिक",
-                                tint = FreshGreenDeepText,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "४ अंकी पिन / बायोमेट्रिक सेटिंग",
-                                color = FreshGreenDeepText,
-                                fontWeight = FontWeight.Bold
+                                text = "सध्याचे लॉगिन: $currentRoleName ✓",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = FreshGreenDeepText
+                            )
+                            Text(
+                                text = "${strings.rolePresident}: $presName",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                color = FreshBlueDeepText
+                            )
+                            Text(
+                                text = "${strings.roleSecretary}: $secName",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                color = FreshBlueDeepText
                             )
                         }
-                    } else {
-                        // Officer Role Status Tiles (only shown when NOT logged in as officer)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            OfficerStatusCard(
-                                roleTitle = strings.rolePresident,
-                                isConfigured = hasPresidentPassword,
-                                isActive = false,
-                                onClick = { onOpenOfficerAuth(OfficerRole.PRESIDENT) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("tools_president_auth_card")
-                            )
-                            OfficerStatusCard(
-                                roleTitle = strings.roleSecretary,
-                                isConfigured = hasSecretaryPassword,
-                                isActive = false,
-                                onClick = { onOpenOfficerAuth(OfficerRole.SECRETARY) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("tools_secretary_auth_card")
-                            )
-                        }
+                    }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                        val officerLoginInteraction = remember { MutableInteractionSource() }
-                        Button(
-                            onClick = { onOpenOfficerAuth(OfficerRole.PRESIDENT) },
-                            interactionSource = officerLoginInteraction,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = FreshBluePrimary,
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .pressScaleFeedback(officerLoginInteraction)
-                                .testTag("tools_officer_login_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Lock,
-                                contentDescription = strings.officerLoginButton,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(strings.officerLoginButton)
-                        }
+                    val logoutInteraction = remember { MutableInteractionSource() }
+                    Button(
+                        onClick = onLogoutClick,
+                        interactionSource = logoutInteraction,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = FreshOrangeSecondary,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .pressScaleFeedback(logoutInteraction)
+                            .testTag("tools_logout_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.Logout,
+                            contentDescription = strings.logoutAction,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = strings.logoutAction,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }

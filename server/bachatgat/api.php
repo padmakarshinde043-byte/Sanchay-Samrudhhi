@@ -243,7 +243,7 @@ function createSession(PDO $pdo, array $config, string $role, ?string $groupId =
     $rawToken = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
     $tokenHash = hash('sha256', $rawToken);
     $now = nowMillis();
-    $ttl = max(3600, (int)($config['session_ttl_seconds'] ?? 60 * 60 * 24 * 30));
+    $ttl = max(3600, (int)($config['session_ttl_seconds'] ?? 60 * 60 * 24 * 365));
     $expiresAt = $now + ($ttl * 1000);
 
     // Opportunistic expired session cleanup

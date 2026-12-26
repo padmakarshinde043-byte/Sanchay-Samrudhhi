@@ -32,6 +32,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.AddCard
@@ -406,6 +407,7 @@ fun BrandTopHeader(
     activeGroup: SavingGroupEntity,
     groupCode: String = activeGroup.id,
     loggedInMemberLabel: String? = null,
+    onLogoutClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -477,6 +479,20 @@ fun BrandTopHeader(
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
+                    }
+                }
+                if (onLogoutClick != null) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    IconButton(
+                        onClick = onLogoutClick,
+                        modifier = Modifier.testTag("header_logout_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.Logout,
+                            contentDescription = strings.logoutAction,
+                            tint = FreshOrangeDeepText,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                 }
             }

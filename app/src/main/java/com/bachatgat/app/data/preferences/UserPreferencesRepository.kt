@@ -60,6 +60,9 @@ class UserPreferencesRepository(private val context: Context) {
         val OFFICER_PIN_GROUP_ID = stringPreferencesKey("officer_pin_group_id")
         val OFFICER_PIN_ROLE = stringPreferencesKey("officer_pin_role")
         val OFFICER_BIOMETRIC_ENABLED = booleanPreferencesKey("officer_biometric_enabled")
+        val PERSISTED_OFFICER_GROUP_ID = stringPreferencesKey("persisted_officer_group_id")
+        val PERSISTED_OFFICER_ROLE = stringPreferencesKey("persisted_officer_role")
+        val PERSISTED_OFFICER_ELEVATED = booleanPreferencesKey("persisted_officer_elevated")
     }
 
     val selectedGroupId: Flow<String?> = context.userPreferencesDataStore.data.map { prefs ->
@@ -116,10 +119,6 @@ class UserPreferencesRepository(private val context: Context) {
         val prefs = context.userPreferencesDataStore.data.first()
         val token = prefs[Keys.HK_SESSION_TOKEN]?.takeIf { it.isNotBlank() } ?: return null
         val expires = prefs[Keys.HK_SESSION_EXPIRES_MILLIS] ?: 0L
-        if (expires > 0L && expires < System.currentTimeMillis()) {
-            clearHostKarleSession()
-            return null
-        }
         return StoredHostKarleSession(
             token = token,
             role = prefs[Keys.HK_SESSION_ROLE].orEmpty(),
@@ -157,6 +156,29 @@ class UserPreferencesRepository(private val context: Context) {
             prefs.remove(Keys.HK_SESSION_ELEVATED)
             prefs.remove(Keys.HK_SESSION_EXPIRES_MILLIS)
         }
+    }
+
+    suspend fun setPersistedOfficerSession(groupId: String?, role: OfficerRole?, elevated: Boolean = false) {
+        context.userPreferencesDataStore.edit { prefs ->
+            if (groupId.isNullOrBlank() || role == null) {
+                prefs.remove(Keys.PERSISTED_OFFICER_GROUP_ID)
+                prefs.remove(Keys.PERSISTED_OFFICER_ROLE)
+                prefs.remove(Keys.PERSISTED_OFFICER_ELEVATED)
+            } else {
+                prefs[Keys.PERSISTED_OFFICER_GROUP_ID] = groupId
+                prefs[Keys.PERSISTED_OFFICER_ROLE] = role.name
+                prefs[Keys.PERSISTED_OFFICER_ELEVATED] = elevated
+            }
+        }
+    }
+
+    suspend fun getPersistedOfficerSession(groupId: String): Pair<OfficerRole, Boolean>? {
+        val prefs = context.userPreferencesDataStore.data.first()
+        val savedGroup = prefs[Keys.PERSISTED_OFFICER_GROUP_ID]
+        val savedRole = prefs[Keys.PERSISTED_OFFICER_ROLE]
+        if (!savedGroup.equals(groupId, ignoreCase = true) || savedRole.isNullOrBlank()) return null
+        val parsedRole = runCatching { OfficerRole.valueOf(savedRole) }.getOrNull() ?: return null
+        return parsedRole to (prefs[Keys.PERSISTED_OFFICER_ELEVATED] ?: false)
     }
 
     suspend fun setServerOfficerPasswordFlags(hasPresident: Boolean, hasSecretary: Boolean) {
@@ -239,7 +261,10 @@ class UserPreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun clearGroupSessionState(preserveSuperAdminToken: Boolean = false) {
+    suspend fun clearGroupSessionState(
+        preserveSuperAdminToken: Boolean = false,
+        preserveAuthSession: Boolean = false
+    ) {
         context.userPreferencesDataStore.edit { prefs ->
             prefs.remove(Keys.SELECTED_GROUP_ID)
             prefs.remove(Keys.LOGGED_IN_MEMBER_ID)
@@ -253,7 +278,12 @@ class UserPreferencesRepository(private val context: Context) {
             prefs.remove(Keys.CLOUD_LAST_SYNCED_MILLIS)
             prefs[Keys.HAS_PENDING_LOCAL_SYNC] = false
             prefs.remove(Keys.ESTABLISHMENT_DATE_MILLIS)
-            if (!preserveSuperAdminToken || prefs[Keys.HK_SESSION_ROLE] != "SUPER_ADMIN") {
+            if (!preserveAuthSession) {
+                prefs.remove(Keys.PERSISTED_OFFICER_GROUP_ID)
+                prefs.remove(Keys.PERSISTED_OFFICER_ROLE)
+                prefs.remove(Keys.PERSISTED_OFFICER_ELEVATED)
+            }
+            if (!preserveAuthSession && (!preserveSuperAdminToken || prefs[Keys.HK_SESSION_ROLE] != "SUPER_ADMIN")) {
                 prefs.remove(Keys.HK_SESSION_TOKEN)
                 prefs.remove(Keys.HK_SESSION_ROLE)
                 prefs.remove(Keys.HK_SESSION_GROUP_ID)

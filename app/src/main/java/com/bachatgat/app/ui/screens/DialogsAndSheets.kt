@@ -582,8 +582,25 @@ fun TransactionFormDialog(
     onSave: (memberId: String?, type: TransactionType, amount: Double, dateMillis: Long, note: String) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val availableTypes = remember(initialTransaction) {
+        if (initialTransaction != null) {
+            TransactionType.entries
+        } else {
+            listOf(
+                TransactionType.OTHER_INCOME,
+                TransactionType.OTHER_EXPENSE,
+                TransactionType.EXTRA_SAVING,
+                TransactionType.SAVING_REFUND,
+                TransactionType.LATE_FEE,
+                TransactionType.BANK_INTEREST_RECEIVED,
+                TransactionType.BANK_INTEREST_PAID,
+                TransactionType.BANK_DEPOSIT,
+                TransactionType.BANK_WITHDRAWAL
+            )
+        }
+    }
     val initialType = initialTransaction?.let { BachatGatViewModel.parseTransactionType(it.type) }
-        ?: TransactionType.MONTHLY_SAVING
+        ?: TransactionType.OTHER_EXPENSE
 
     var selectedType by remember(initialTransaction) { mutableStateOf(initialType) }
     var selectedMemberId by remember(initialTransaction, preselectedMemberId) {
@@ -680,7 +697,7 @@ fun TransactionFormDialog(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    TransactionType.entries.forEach { type ->
+                    availableTypes.forEach { type ->
                         val isTypeSelected = selectedType == type
                         FilterChip(
                             selected = isTypeSelected,

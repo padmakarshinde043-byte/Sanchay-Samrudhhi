@@ -428,7 +428,8 @@ fun CollectSavingDialog(
         mutableStateOf(formatNum(preselectedRow?.expectedAmount ?: activeGroup.monthlySavingAmount))
     }
     var fineText by remember {
-        mutableStateOf(formatNum(preselectedRow?.calculatedFine ?: 0.0))
+        val f = preselectedRow?.calculatedFine ?: 0.0
+        mutableStateOf(if (f > 0.0) formatNum(f) else "")
     }
     var note by remember { mutableStateOf("") }
     var showError by remember { mutableStateOf(false) }
@@ -496,6 +497,7 @@ fun CollectSavingDialog(
                         value = fineText,
                         onValueChange = { fineText = it },
                         label = { Text(strings.fineAmountLabel) },
+                        placeholder = { Text("0") },
                         shape = RoundedCornerShape(12.dp),
                         colors = fintechTextFieldColors(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -557,14 +559,15 @@ fun CollectEmiDialog(
 
     var selectedLoanId by remember { mutableStateOf(initialLoan?.loanId.orEmpty()) }
     var loanMenuOpen by remember { mutableStateOf(false) }
-    var principalText by remember { mutableStateOf("1000") }
+    var principalText by remember { mutableStateOf("") }
     var interestText by remember {
         mutableStateOf(
             formatNum(preselectedRow?.expectedInterest ?: initialLoan?.expectedMonthlyInterest ?: 0.0)
         )
     }
     var fineText by remember {
-        mutableStateOf(formatNum(preselectedRow?.calculatedFine ?: 0.0))
+        val f = preselectedRow?.calculatedFine ?: 0.0
+        mutableStateOf(if (f > 0.0) formatNum(f) else "")
     }
     var note by remember { mutableStateOf("") }
     var showError by remember { mutableStateOf(false) }
@@ -626,6 +629,7 @@ fun CollectEmiDialog(
                             showError = false
                         },
                         label = { Text(strings.principalRepayLabel) },
+                        placeholder = { Text("उदा. 1000") },
                         supportingText = {
                             Text(
                                 text = strings.interestOnlyHelperHint,

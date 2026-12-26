@@ -267,10 +267,18 @@ fun BachatGatApp(
         }
     }
 
-    // Reset to View Info mode automatically if officer logs out
+    // Reset officer-only tabs/screens automatically if officer logs out
     LaunchedEffect(uiState.canEdit) {
-        if (!uiState.canEdit && dashboardMode == DashboardMode.ENTER_DATA) {
-            dashboardMode = DashboardMode.VIEW_INFO
+        if (!uiState.canEdit) {
+            if (dashboardMode == DashboardMode.ENTER_DATA) {
+                dashboardMode = DashboardMode.VIEW_INFO
+            }
+            if (currentTab == MainTab.TOOLS) {
+                currentTab = MainTab.SUMMARY
+            }
+            if (activeDetailPage == DashboardDetailPage.CONSOLIDATED_OPENING) {
+                activeDetailPage = null
+            }
         }
     }
 
@@ -478,8 +486,12 @@ fun BachatGatApp(
                     MainTab.TOOLS to strings.toolsNavLabel
                 )
 
-                val visibleTabs = remember {
-                    MainTab.entries
+                val visibleTabs = remember(uiState.canEdit) {
+                    if (uiState.canEdit) {
+                        MainTab.entries
+                    } else {
+                        MainTab.entries.filter { it != MainTab.TOOLS }
+                    }
                 }
 
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -639,7 +651,8 @@ fun BachatGatApp(
                                     BrandTopHeader(
                                         activeGroup = activeGroup,
                                         groupCode = activeGroup.id,
-                                        loggedInMemberLabel = memberHeaderLabel
+                                        loggedInMemberLabel = memberHeaderLabel,
+                                        onLogoutClick = if (!uiState.canEdit) viewModel::switchGroupSession else null
                                     )
 
                                     when {
@@ -659,14 +672,6 @@ fun BachatGatApp(
                                                 pendingMasterExportSnapshot = snap
                                                 exportMasterExcelLauncher.launch("jama_kharch_register_${snap.yearMonthKey}.xls")
                                             },
-                                            onOpenConsolidatedOpening = {
-                                                if (uiState.canEdit) {
-                                                    activeDetailPage = DashboardDetailPage.CONSOLIDATED_OPENING
-                                                } else {
-                                                    openOfficerAuth(OfficerRole.PRESIDENT)
-                                                }
-                                            },
-                                            onOfficerLoginClick = { openOfficerAuth(OfficerRole.PRESIDENT) },
                                             onBack = { activeDetailPage = null }
                                         )
 
@@ -690,7 +695,7 @@ fun BachatGatApp(
                                             onBack = { activeDetailPage = null }
                                         )
 
-                                        activeDetailPage == DashboardDetailPage.CONSOLIDATED_OPENING -> {
+                                        activeDetailPage == DashboardDetailPage.CONSOLIDATED_OPENING && uiState.canEdit -> {
                                             val initialOpening = remember(activeGroup.id, uiState.allGroupTransactions.size, uiState.loanAccounts.size) {
                                                 viewModel.loadConsolidatedOpeningInput()
                                             }
@@ -943,8 +948,8 @@ fun BachatGatApp(
                                             },
                                             isSavingBatch = isSavingBatch,
                                             onQuickBorrowFunds = {
-                                                borrowPrefillAmount = 0.0
-                                                showBorrowFundsDialog = true
+                                                currentTab = MainTab.SUMMARY
+                                                activeDetailPage = DashboardDetailPage.EXTERNAL_BORROWINGS
                                             },
                                             onQuickCollectSaving = {
                                                 preselectedPendingSaving = uiState.monthlyDashboard.pendingSavings.firstOrNull()
@@ -1039,18 +1044,10 @@ fun BachatGatApp(
                                                 pendingMasterExportSnapshot = snap
                                                 exportMasterExcelLauncher.launch("jama_kharch_register_${snap.yearMonthKey}.xls")
                                             },
-                                            onOpenConsolidatedOpening = {
-                                                if (uiState.canEdit) {
-                                                    activeDetailPage = DashboardDetailPage.CONSOLIDATED_OPENING
-                                                } else {
-                                                    openOfficerAuth(OfficerRole.PRESIDENT)
-                                                }
-                                            },
-                                            onOfficerLoginClick = { openOfficerAuth(OfficerRole.PRESIDENT) },
                                             onBack = { currentTab = MainTab.SUMMARY }
                                         )
 
-                                        currentTab == MainTab.TOOLS -> GroupsToolsScreen(
+                                        currentTab == MainTab.TOOLS && uiState.canEdit -> GroupsToolsScreen(
                                             activeGroup = activeGroup,
                                             members = uiState.members,
                                             loggedInOfficer = uiState.loggedInOfficer,
@@ -1061,30 +1058,15 @@ fun BachatGatApp(
                                             cloudSyncVersion = uiState.cloudSyncVersion,
                                             cloudSyncError = uiState.cloudSyncError,
                                             onManualCloudSyncClick = viewModel::triggerManualCloudSync,
-                                            onOpenOfficerAuth = { role ->
-                                                if (uiState.loggedInOfficer == role) {
-                                                    showOfficerAccountDialog = true
-                                                } else {
-                                                    openOfficerAuth(role)
-                                                }
-                                            },
-                                            onChangePasswordClick = { showChangePasswordDialog = true },
-                                            onSetupPinBiometricClick = {
-                                                val officer = uiState.loggedInOfficer
-                                                if (officer != null) {
-                                                    appScope.launch {
-                                                        setPinInitialBiometric = viewModel.isOfficerBiometricEnabled(activeGroup.id, officer)
-                                                        showSetPinDialog = true
-                                                    }
-                                                }
-                                            },
                                             onLogoutClick = viewModel::logoutOfficer,
                                             onEditGroupSettingsClick = {
                                                 if (uiState.canEdit) {
                                                     showGroupSettingsDialog = true
-                                                } else {
-                                                    openOfficerAuth(OfficerRole.PRESIDENT)
                                                 }
+                                            },
+                                            isOpeningFinalized = activeGroup.openingFinalized,
+                                            onOpenConsolidatedOpening = {
+                                                activeDetailPage = DashboardDetailPage.CONSOLIDATED_OPENING
                                             },
                                             noticesCount = uiState.groupNotices.size,
                                             onOpenRulesAndNoticesClick = {
@@ -1097,8 +1079,6 @@ fun BachatGatApp(
                                             onRestoreClick = {
                                                 if (uiState.canEdit) {
                                                     restoreBackupLauncher.launch(arrayOf("application/json", "*/*"))
-                                                } else {
-                                                    openOfficerAuth(OfficerRole.PRESIDENT)
                                                 }
                                             },
                                             appVersionName = BuildConfig.VERSION_NAME,
@@ -1256,9 +1236,10 @@ fun BachatGatApp(
                         isDateEditable = { millis ->
                             uiState.isYearMonthEditable(BachatGatViewModel.yearMonthFromMillis(millis))
                         },
-                        onOpenBorrowFunds = { shortfall ->
-                            borrowPrefillAmount = shortfall
-                            showBorrowFundsDialog = true
+                        onOpenBorrowFunds = { _ ->
+                            showDisburseLoanDialog = false
+                            currentTab = MainTab.SUMMARY
+                            activeDetailPage = DashboardDetailPage.EXTERNAL_BORROWINGS
                         },
                         onDismiss = { showDisburseLoanDialog = false },
                         onConfirm = { memberId, amount, rate, dateMillis, note ->
@@ -1380,9 +1361,10 @@ fun BachatGatApp(
                         isDateEditable = { millis ->
                             editingTransaction != null || uiState.isYearMonthEditable(BachatGatViewModel.yearMonthFromMillis(millis))
                         },
-                        onOpenBorrowFunds = { shortfall ->
-                            borrowPrefillAmount = shortfall
-                            showBorrowFundsDialog = true
+                        onOpenBorrowFunds = { _ ->
+                            showTransactionDialog = false
+                            currentTab = MainTab.SUMMARY
+                            activeDetailPage = DashboardDetailPage.EXTERNAL_BORROWINGS
                         },
                         onDismiss = { showTransactionDialog = false },
                         onSave = { memberId, type, amount, dateMillis, note ->

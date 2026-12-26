@@ -286,9 +286,7 @@ fun SummaryScreen(
                     onQuickOtherTransaction = onQuickOtherTransaction,
                     onQuickAddMember = onQuickAddMember,
                     onQuickAddNotice = onQuickAddNotice,
-                    onReviewLoanRequests = { onOpenDetailPage(DashboardDetailPage.LOAN_REQUEST_RISK) },
-                    onOpenPendingSavings = { onOpenDetailPage(DashboardDetailPage.PENDING_SAVINGS) },
-                    onOpenPendingEmi = { onOpenDetailPage(DashboardDetailPage.PENDING_EMI) }
+                    onReviewLoanRequests = { onOpenDetailPage(DashboardDetailPage.LOAN_REQUEST_RISK) }
                 )
             }
         } else {
@@ -431,53 +429,8 @@ fun SummaryScreen(
                                 }
                             }
                         }
-
-                        if (dash.totalExternalInvestmentBalance > 0.0) {
-                            Surface(
-                                onClick = { onOpenDetailPage(DashboardDetailPage.EXTERNAL_INVESTMENTS) },
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color.White.copy(alpha = 0.16f),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "बाह्य गुंतवणूक (FD / इतर गट कर्ज)",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = Color.White.copy(alpha = 0.92f)
-                                    )
-                                    Text(
-                                        text = ReportGenerator.formatRupees(dash.totalExternalInvestmentBalance),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = Color(0xFFFEF3C7)
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
-            }
-
-            item(key = "member_loan_strip") {
-                FinancialSummaryStripRow(
-                    icon = Icons.Outlined.MonetizationOn,
-                    label = if (selectedMemberName != null) {
-                        "${strings.yourLoanStrip} ($selectedMemberName)"
-                    } else {
-                        strings.yourLoanStrip
-                    },
-                    value = ReportGenerator.formatRupees(selectedMemberLoan),
-                    accentColor = WarmGoldAccent,
-                    containerColor = PureWhiteSurface,
-                    valueColor = FreshOrangeDeepText,
-                    onClick = { onOpenDetailPage(DashboardDetailPage.MEMBER_LOANS) },
-                    testTag = "strip_member_loan"
-                )
             }
 
             // Row 1: Your Loan Details | Total Members (X / 24)
@@ -620,24 +573,24 @@ fun SummaryScreen(
                 }
             }
 
-            // Row 5: All Active Loans | Monthly Report & Share
+            // Row 5: Group Rules & Notices | Monthly Report & Share
             item(key = "tile_row_5") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     DashboardFeatureTile(
-                        title = strings.tileAllActiveLoans,
-                        primaryValue = ReportGenerator.formatRupees(dash.totalActiveLoansAmount),
-                        badgeText = "(${dash.activeLoansCount})",
-                        icon = Icons.Outlined.ReceiptLong,
+                        title = strings.tileGroupRulesNotices,
+                        primaryValue = "${uiState.groupNotices.size} सूचना",
+                        badgeText = "नियम",
+                        icon = Icons.Outlined.Gavel,
                         accentColor = FreshBluePrimary,
                         badgeContainer = FreshBlueLightContainer,
                         badgeContent = FreshBlueDeepText,
-                        onClick = { onOpenDetailPage(DashboardDetailPage.ALL_ACTIVE_LOANS) },
+                        onClick = { onOpenDetailPage(DashboardDetailPage.GROUP_RULES_NOTICES) },
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("tile_all_active_loans")
+                            .testTag("tile_group_rules_notices")
                     )
                     DashboardFeatureTile(
                         title = strings.tileMonthlyReportView,
@@ -1029,9 +982,7 @@ private fun OfficerEnterDataPanel(
     onQuickOtherTransaction: () -> Unit,
     onQuickAddMember: () -> Unit,
     onQuickAddNotice: () -> Unit,
-    onReviewLoanRequests: () -> Unit,
-    onOpenPendingSavings: () -> Unit,
-    onOpenPendingEmi: () -> Unit
+    onReviewLoanRequests: () -> Unit
 ) {
     val strings = LocalAppStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1188,66 +1139,6 @@ private fun OfficerEnterDataPanel(
                     .weight(1f)
                     .testTag("enter_add_notice")
             )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Surface(
-                onClick = onOpenPendingSavings,
-                shape = RoundedCornerShape(12.dp),
-                color = PureWhiteSurface,
-                border = BorderStroke(1.dp, SoftGoldBorder),
-                modifier = Modifier.weight(1f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = strings.tilePendingSavings,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = FreshBlueDeepText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "($pendingSavingsCount)",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                        color = FreshOrangeDeepText
-                    )
-                }
-            }
-            Surface(
-                onClick = onOpenPendingEmi,
-                shape = RoundedCornerShape(12.dp),
-                color = PureWhiteSurface,
-                border = BorderStroke(1.dp, SoftGoldBorder),
-                modifier = Modifier.weight(1f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = strings.tilePendingEmi,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = FreshBlueDeepText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "($pendingEmiCount)",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                        color = FreshOrangeDeepText
-                    )
-                }
-            }
         }
     }
 }

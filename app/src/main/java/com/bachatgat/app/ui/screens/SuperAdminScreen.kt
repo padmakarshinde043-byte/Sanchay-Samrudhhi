@@ -301,7 +301,7 @@ fun SuperAdminScreen(
                                 value = groupName,
                                 onValueChange = { groupName = it },
                                 label = { Text(strings.groupNameLabel) },
-                                placeholder = { Text("उदा. शिवतेज महिला बचत गट") },
+                                placeholder = { Text("उदा. शिवतेज बचत गट") },
                                 singleLine = true,
                                 colors = fintechTextFieldColors(),
                                 modifier = Modifier

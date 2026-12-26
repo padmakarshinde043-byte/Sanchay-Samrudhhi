@@ -28,13 +28,10 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.HistoryEdu
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TableChart
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -110,8 +107,6 @@ fun MasterRegisterScreen(
     onSavePdfClick: (MasterRegisterSnapshot) -> Unit,
     onSharePdfClick: (MasterRegisterSnapshot) -> Unit,
     onSaveExcelClick: (MasterRegisterSnapshot) -> Unit,
-    onOpenConsolidatedOpening: () -> Unit,
-    onOfficerLoginClick: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -549,145 +544,6 @@ fun MasterRegisterScreen(
                         totalLabel = "एकूण खर्च व शिल्लक",
                         totalAmount = bs.outflowGrandTotal
                     )
-                }
-            }
-        }
-
-        // 6. Consolidated Opening Setup (जुना बचत संकलित नोंदणी) ONLY at the bottom of खाते वही page
-        item {
-            val consolidatedInteraction = remember { MutableInteractionSource() }
-            Surface(
-                onClick = onOpenConsolidatedOpening,
-                interactionSource = consolidatedInteraction,
-                shape = RoundedCornerShape(16.dp),
-                color = PureWhiteSurface,
-                border = BorderStroke(1.2.dp, FreshGreenAccent.copy(alpha = 0.5f)),
-                shadowElevation = 2.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .pressScaleFeedback(consolidatedInteraction)
-                    .testTag("register_consolidated_opening_card")
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    FreshBlueLightContainer.copy(alpha = 0.85f),
-                                    FreshOrangeContainer.copy(alpha = 0.65f)
-                                )
-                            )
-                        )
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = FreshGreenAccent,
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Outlined.HistoryEdu,
-                                    contentDescription = strings.consolidatedOpeningTitle,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = strings.consolidatedOpeningTitle,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                color = FreshGreenDeepText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = strings.consolidatedOpeningSubtitle,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = FreshBlueLightContainer
-                    ) {
-                        Text(
-                            text = strings.consolidatedOpeningBadge,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                            color = FreshBlueDeepText,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        // 7. Single Officer Login Prompt ("प्रवेश करा") shown ONCE on the last visible page when not logged in
-        if (!uiState.canEdit) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = PureWhiteSurface),
-                    border = BorderStroke(1.dp, FreshBluePrimary.copy(alpha = 0.35f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = strings.officerSectionTitle,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                            color = FreshBlueDeepText
-                        )
-                        Text(
-                            text = strings.officerSectionSubtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        val loginInteraction = remember { MutableInteractionSource() }
-                        Button(
-                            onClick = onOfficerLoginClick,
-                            interactionSource = loginInteraction,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = FreshBluePrimary,
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .pressScaleFeedback(loginInteraction)
-                                .testTag("register_officer_login_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Lock,
-                                contentDescription = strings.loginAction,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = strings.loginAction,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
-                            )
-                        }
-                    }
                 }
             }
         }

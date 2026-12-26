@@ -229,6 +229,13 @@ class BachatGatViewModel(
                         _isElevatedSession.value = storedSession.elevated
                     }
                 }
+                if (_loggedInOfficer.value == null && !resolvedGroupId.isNullOrBlank()) {
+                    val persistedOfficer = preferences.getPersistedOfficerSession(resolvedGroupId)
+                    if (persistedOfficer != null) {
+                        _loggedInOfficer.value = persistedOfficer.first
+                        _isElevatedSession.value = persistedOfficer.second
+                    }
+                }
             } finally {
                 // Render UI immediately without blocking on remote network calls
                 _isBootstrapping.value = false
@@ -1072,7 +1079,10 @@ class BachatGatViewModel(
         preserveSuperAdminToken: Boolean = false
     ) {
         val code = preview.group.id
-        preferences.clearGroupSessionState(preserveSuperAdminToken = preserveSuperAdminToken)
+        preferences.clearGroupSessionState(
+            preserveSuperAdminToken = preserveSuperAdminToken,
+            preserveAuthSession = true
+        )
         preferences.setServerOfficerPasswordFlags(
             hasPresident = preview.hasPresidentPassword,
             hasSecretary = preview.hasSecretaryPassword
@@ -1125,6 +1135,7 @@ class BachatGatViewModel(
 
         preferences.setSelectedGroupId(code)
         preferences.setLoggedInMemberId(memberId)
+        preferences.setPersistedOfficerSession(code, officerRole, elevated)
         _loggedInOfficer.value = officerRole
         _isElevatedSession.value = elevated
         _selectedMemberForLoanView.value = memberId
@@ -1563,6 +1574,7 @@ class BachatGatViewModel(
                 lockoutUntilMillis = 0L
                 _loggedInOfficer.value = OfficerRole.PRESIDENT
                 _isElevatedSession.value = true
+                preferences.setPersistedOfficerSession(activeGroup.id, OfficerRole.PRESIDENT, true)
                 _messages.emit(strings.loginSuccessMessage)
                 return OfficerAuthResult.Success
             }
@@ -1616,6 +1628,7 @@ class BachatGatViewModel(
         lockoutUntilMillis = 0L
         _loggedInOfficer.value = role
         _isElevatedSession.value = false
+        preferences.setPersistedOfficerSession(activeGroup.id, role, false)
         _messages.emit(strings.passwordCreatedSuccess)
         return OfficerAuthResult.Success
     }
@@ -1651,6 +1664,7 @@ class BachatGatViewModel(
             )
             _loggedInOfficer.value = role
             _isElevatedSession.value = session.elevated
+            preferences.setPersistedOfficerSession(activeGroup.id, role, session.elevated)
             _messages.emit(strings.loginSuccessMessage)
             return OfficerAuthResult.Success
         }
@@ -1682,6 +1696,7 @@ class BachatGatViewModel(
                 lockoutUntilMillis = 0L
                 _loggedInOfficer.value = OfficerRole.PRESIDENT
                 _isElevatedSession.value = true
+                preferences.setPersistedOfficerSession(activeGroup.id, OfficerRole.PRESIDENT, true)
                 _messages.emit(strings.loginSuccessMessage)
                 return OfficerAuthResult.Success
             }
@@ -1705,6 +1720,7 @@ class BachatGatViewModel(
             lockoutUntilMillis = 0L
             _loggedInOfficer.value = role
             _isElevatedSession.value = false
+            preferences.setPersistedOfficerSession(activeGroup.id, role, false)
             _messages.emit(strings.loginSuccessMessage)
             OfficerAuthResult.Success
         } else {
@@ -1787,9 +1803,14 @@ class BachatGatViewModel(
     }
 
     fun logoutOfficer() {
-        _loggedInOfficer.value = null
-        _isElevatedSession.value = false
         viewModelScope.launch {
+            _loggedInOfficer.value = null
+            _isElevatedSession.value = false
+            _selectedMemberForLoanView.value = null
+            _searchedGroupPreview.value = null
+            _groupSearchError.value = null
+            cloudSync.logout()
+            preferences.clearGroupSessionState(preserveSuperAdminToken = false)
             _messages.emit(MarathiBankingStrings.logoutSuccessMessage)
         }
     }
@@ -1834,6 +1855,7 @@ class BachatGatViewModel(
         if (ok) {
             _loggedInOfficer.value = role
             _isElevatedSession.value = false
+            preferences.setPersistedOfficerSession(groupId, role, false)
             _messages.emit(MarathiBankingStrings.loginSuccessMessage)
         }
         return ok
@@ -1843,6 +1865,9 @@ class BachatGatViewModel(
         _loggedInOfficer.value = role
         _isElevatedSession.value = false
         viewModelScope.launch {
+            uiState.value.activeGroup?.id?.let { gId ->
+                preferences.setPersistedOfficerSession(gId, role, false)
+            }
             _messages.emit(MarathiBankingStrings.loginSuccessMessage)
         }
     }
